@@ -1,0 +1,2197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weekly Meal Planner</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --teal: #0d9488; --teal-light: #ccfbf1; --teal-dark: #0f766e;
+  --red: #dc2626; --red-light: #fee2e2;
+  --amber: #d97706; --amber-light: #fef3c7;
+  --grey: #6b7280; --grey-light: #f3f4f6;
+  --blue: #2563eb; --blue-light: #dbeafe;
+  --sidebar-w: 280px;
+  --topbar-h: 56px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --radius: 8px;
+  --shadow: 0 1px 3px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.08);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,.15);
+}
+
+body { font-family: var(--font); background: #f8fafc; color: #1e293b; height: 100vh; display: flex; flex-direction: column; overflow: hidden; font-size: 14px; }
+
+/* TOP BAR */
+#topbar {
+  height: var(--topbar-h); background: #fff; border-bottom: 1px solid #e2e8f0;
+  display: flex; align-items: center; gap: 8px; padding: 0 16px; flex-shrink: 0; z-index: 100;
+  box-shadow: var(--shadow);
+}
+#topbar h1 { font-size: 16px; font-weight: 700; color: var(--teal-dark); margin-right: 8px; white-space: nowrap; }
+.week-nav { display: flex; align-items: center; gap: 4px; }
+.week-nav button { background: none; border: 1px solid #e2e8f0; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #64748b; transition: all .15s; }
+.week-nav button:hover { background: var(--grey-light); }
+#week-label { font-size: 13px; font-weight: 600; color: #374151; cursor: pointer; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
+#week-label:hover { background: var(--grey-light); }
+.spacer { flex: 1; }
+.view-toggle { display: flex; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
+.view-btn { background: none; border: none; padding: 6px 12px; cursor: pointer; font-size: 12px; font-weight: 500; color: #64748b; transition: all .15s; white-space: nowrap; }
+.view-btn.active { background: var(--teal); color: #fff; }
+.view-btn:hover:not(.active) { background: var(--grey-light); }
+.top-actions { display: flex; gap: 6px; }
+.btn { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 6px; border: none; cursor: pointer; font-size: 12px; font-weight: 500; transition: all .15s; white-space: nowrap; }
+.btn-primary { background: var(--teal); color: #fff; }
+.btn-primary:hover { background: var(--teal-dark); }
+.btn-secondary { background: #fff; color: #374151; border: 1px solid #e2e8f0; }
+.btn-secondary:hover { background: var(--grey-light); }
+.btn-amber { background: var(--amber); color: #fff; }
+.btn-amber:hover { background: #b45309; }
+.btn-sm { padding: 4px 8px; font-size: 11px; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+#api-key-btn { font-size: 18px; padding: 4px 8px; }
+
+/* BODY LAYOUT */
+#app-body { display: flex; flex: 1; overflow: hidden; }
+
+/* SIDEBAR */
+#sidebar { width: var(--sidebar-w); background: #fff; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; flex-shrink: 0; }
+.sidebar-tabs { display: flex; border-bottom: 1px solid #e2e8f0; }
+.sidebar-tab { flex: 1; padding: 10px; text-align: center; cursor: pointer; font-size: 13px; font-weight: 500; color: #64748b; border-bottom: 2px solid transparent; transition: all .15s; }
+.sidebar-tab.active { color: var(--teal); border-bottom-color: var(--teal); }
+.sidebar-content { flex: 1; overflow-y: auto; padding: 12px; }
+.sidebar-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.sidebar-header h3 { font-size: 13px; font-weight: 600; color: #374151; }
+
+/* RECIPE CARD */
+.recipe-card {
+  border: 1px solid #e2e8f0; border-radius: var(--radius); padding: 10px; margin-bottom: 8px;
+  cursor: pointer; transition: all .15s; position: relative; background: #fff;
+}
+.recipe-card:hover { border-color: var(--teal); box-shadow: var(--shadow); }
+.recipe-card-title { font-weight: 600; font-size: 13px; margin-bottom: 4px; padding-right: 20px; }
+.recipe-card-meta { font-size: 11px; color: #94a3b8; display: flex; gap: 8px; flex-wrap: wrap; }
+.recipe-card-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
+.tag { font-size: 10px; padding: 2px 6px; border-radius: 10px; background: var(--grey-light); color: #64748b; }
+.tag-type { background: var(--blue-light); color: var(--blue); }
+.fav-btn { position: absolute; top: 8px; right: 8px; background: none; border: none; cursor: pointer; font-size: 14px; color: #cbd5e1; transition: color .15s; }
+.fav-btn.active { color: #f59e0b; }
+.plan-pin-badge { font-size: 10px; padding: 2px 6px; border-radius: 10px; background: var(--amber-light); color: var(--amber); border: 1px solid var(--amber); margin-top: 4px; display: inline-block; }
+
+/* PANTRY */
+.pantry-item { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 6px; background: #fff; }
+.pantry-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.pantry-dot.red { background: var(--red); }
+.pantry-dot.amber { background: var(--amber); }
+.pantry-dot.green { background: #16a34a; }
+.pantry-item-info { flex: 1; min-width: 0; }
+.pantry-item-name { font-size: 12px; font-weight: 600; }
+.pantry-item-qty { font-size: 11px; color: #94a3b8; }
+.pantry-item-expiry { font-size: 11px; }
+.pantry-item-expiry.red { color: var(--red); font-weight: 600; }
+.pantry-item-expiry.amber { color: var(--amber); font-weight: 600; }
+.pantry-item-expiry.green { color: #16a34a; }
+.remove-btn { background: none; border: none; cursor: pointer; color: #cbd5e1; font-size: 16px; padding: 2px; transition: color .15s; }
+.remove-btn:hover { color: var(--red); }
+
+/* EXPIRY BANNER */
+#expiry-banner { background: #fff7ed; border-bottom: 1px solid #fed7aa; padding: 8px 16px; flex-shrink: 0; display: none; }
+.expiry-banner-title { font-size: 12px; font-weight: 700; color: #c2410c; margin-bottom: 4px; }
+.expiry-banner-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.expiry-banner-item { display: flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #fed7aa; border-radius: 6px; padding: 3px 8px; font-size: 11px; }
+.expiry-banner-item strong { color: var(--red); }
+
+/* MAIN AREA */
+#main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+/* MEAL GRID */
+#planner-view { flex: 1; overflow: auto; padding: 16px; }
+.meal-grid { min-width: 700px; }
+.meal-grid-header { display: grid; grid-template-columns: 80px repeat(7, 1fr); gap: 4px; margin-bottom: 4px; }
+.day-header { text-align: center; font-size: 12px; font-weight: 600; color: #64748b; padding: 6px 4px; border-radius: 6px; }
+.day-header.today { background: var(--teal-light); color: var(--teal-dark); }
+.day-header .date-num { font-size: 16px; font-weight: 700; display: block; }
+.meal-row { display: grid; grid-template-columns: 80px repeat(7, 1fr); gap: 4px; margin-bottom: 4px; }
+.meal-type-label { display: flex; align-items: center; font-size: 11px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: .5px; padding-right: 4px; }
+.meal-cell {
+  min-height: 80px; border: 1.5px dashed #e2e8f0; border-radius: var(--radius);
+  position: relative; cursor: pointer; transition: all .15s; background: #fff;
+  display: flex; flex-direction: column; padding: 6px; overflow: hidden;
+}
+.meal-cell:hover { border-color: var(--teal); }
+.meal-cell.today-col { border-color: #bfdbfe; background: #f0f9ff; }
+.meal-cell.blocked { background: #f8fafc; border-style: solid; border-color: #e2e8f0; cursor: default; }
+.meal-cell.assigned { border-style: solid; border-color: #e2e8f0; }
+.meal-cell.leftover { border-style: dashed; border-color: var(--grey); }
+.meal-cell.pinned-slot { border-color: var(--amber); }
+.meal-blocked-label { font-size: 11px; color: #94a3b8; text-align: center; margin: auto; }
+.blocked-hatch {
+  position: absolute; inset: 0; opacity: .05;
+  background-image: repeating-linear-gradient(45deg, #000 0, #000 1px, transparent 0, transparent 50%);
+  background-size: 8px 8px; border-radius: 6px;
+}
+.meal-add-hint { font-size: 11px; color: #cbd5e1; margin: auto; display: none; user-select: none; }
+.meal-cell:hover .meal-add-hint { display: block; }
+.meal-cell:hover .meal-block-hint { display: block; }
+.meal-block-hint { display: none; position: absolute; bottom: 4px; right: 4px; font-size: 9px; color: #cbd5e1; user-select: none; }
+.meal-recipe-name { font-size: 12px; font-weight: 600; color: #1e293b; line-height: 1.3; }
+.meal-recipe-meta { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+.meal-badges { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.badge { font-size: 9px; padding: 1px 5px; border-radius: 8px; font-weight: 600; }
+.badge-batch { background: var(--teal-light); color: var(--teal-dark); }
+.badge-expiry { background: var(--red-light); color: var(--red); }
+.badge-leftover { background: #f1f5f9; color: var(--grey); border: 1px solid #e2e8f0; }
+.badge-pinned { background: var(--amber-light); color: var(--amber); }
+.meal-cell-pin-icon { position: absolute; top: 4px; right: 4px; font-size: 10px; color: var(--amber); }
+
+/* SHOPPING LIST */
+#shopping-view { flex: 1; overflow: auto; padding: 16px; display: none; }
+.shopping-section { margin-bottom: 24px; }
+.shopping-section h3 { font-size: 14px; font-weight: 700; color: #374151; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; }
+.shopping-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; margin-bottom: 4px; transition: background .1s; }
+.shopping-item:hover { background: var(--grey-light); }
+.shopping-item input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; accent-color: var(--teal); }
+.shopping-item.checked { opacity: .5; }
+.shopping-item.checked label { text-decoration: line-through; }
+.shopping-item label { flex: 1; cursor: pointer; font-size: 13px; }
+.shopping-qty { font-size: 12px; color: #64748b; white-space: nowrap; }
+.shopping-meal-badge { font-size: 10px; padding: 1px 5px; border-radius: 8px; background: var(--teal-light); color: var(--teal-dark); font-weight: 600; }
+.shopping-actions { display: flex; gap: 8px; margin-bottom: 16px; }
+
+/* BATCH PREP VIEW */
+#batch-view { flex: 1; overflow: auto; padding: 16px; display: none; }
+.batch-section { margin-bottom: 24px; }
+.batch-section h3 { font-size: 14px; font-weight: 700; color: #374151; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; }
+.batch-ingredient-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 6px; background: #fff; }
+.batch-ingredient-name { font-weight: 600; font-size: 13px; min-width: 120px; }
+.batch-ingredient-detail { font-size: 12px; color: #64748b; }
+.batch-task { padding: 10px; border-left: 3px solid var(--teal); background: #f0fdfa; border-radius: 0 6px 6px 0; margin-bottom: 6px; font-size: 13px; }
+.batch-task-urgent { border-left-color: var(--red); background: var(--red-light); }
+.ai-loading { display: flex; align-items: center; gap: 8px; color: #64748b; font-size: 13px; padding: 16px; }
+.spinner { width: 18px; height: 18px; border: 2px solid #e2e8f0; border-top-color: var(--teal); border-radius: 50%; animation: spin .7s linear infinite; flex-shrink: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* CHAT BAR */
+#chat-bar { background: #fff; border-top: 1px solid #e2e8f0; padding: 10px 16px; display: flex; gap: 8px; align-items: flex-end; flex-shrink: 0; }
+#chat-input { flex: 1; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 12px; font-family: var(--font); font-size: 13px; resize: none; min-height: 36px; max-height: 100px; outline: none; transition: border-color .15s; line-height: 1.5; }
+#chat-input:focus { border-color: var(--teal); }
+#chat-response { background: var(--teal-light); border: 1px solid #99f6e4; border-radius: 8px; padding: 10px 12px; margin: 0 16px 8px; font-size: 13px; color: #134e4a; display: none; line-height: 1.6; }
+#chat-response.visible { display: block; }
+
+/* MODALS */
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1000;
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.modal { background: #fff; border-radius: 12px; box-shadow: var(--shadow-lg); max-width: 560px; width: 100%; max-height: 90vh; display: flex; flex-direction: column; }
+.modal-lg { max-width: 720px; }
+.modal-header { padding: 16px 20px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.modal-header h2 { font-size: 16px; font-weight: 700; }
+.modal-close { background: none; border: none; cursor: pointer; font-size: 20px; color: #94a3b8; transition: color .15s; line-height: 1; padding: 2px; }
+.modal-close:hover { color: #374151; }
+.modal-body { padding: 20px; overflow-y: auto; flex: 1; }
+.modal-footer { padding: 12px 20px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px; flex-shrink: 0; }
+
+/* FORM */
+.form-group { margin-bottom: 14px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
+input[type=text], input[type=number], input[type=date], input[type=url], select, textarea {
+  width: 100%; border: 1px solid #e2e8f0; border-radius: 6px; padding: 7px 10px;
+  font-family: var(--font); font-size: 13px; outline: none; transition: border-color .15s; color: #1e293b; background: #fff;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--teal); }
+textarea { resize: vertical; min-height: 60px; }
+.checkbox-label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 400; }
+.checkbox-label input { width: auto; }
+.ingredient-row { display: grid; grid-template-columns: 1fr 80px 70px 28px; gap: 6px; margin-bottom: 6px; align-items: center; }
+.ingredient-row input { font-size: 12px; }
+.form-section-title { font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: .5px; margin: 16px 0 8px; }
+
+/* ASSIGN MODAL */
+.assign-recipe-list { display: flex; flex-direction: column; gap: 4px; max-height: 360px; overflow-y: auto; }
+.assign-recipe-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 6px; cursor: pointer; transition: all .15s; }
+.assign-recipe-item:hover { border-color: var(--teal); background: #f0fdfa; }
+.assign-recipe-item.selected { border-color: var(--teal); background: #f0fdfa; }
+.assign-recipe-item .name { font-weight: 600; font-size: 13px; flex: 1; }
+.assign-recipe-item .meta { font-size: 11px; color: #94a3b8; }
+.assign-filter { margin-bottom: 10px; }
+.assign-filter input { width: 100%; }
+.serving-ctrl { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.serving-ctrl button { width: 26px; height: 26px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+.serving-ctrl span { font-size: 13px; font-weight: 600; min-width: 60px; text-align: center; }
+
+/* PLAN PREVIEW */
+.plan-preview-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; font-size: 11px; }
+.preview-day { text-align: center; }
+.preview-day-label { font-weight: 700; color: #64748b; margin-bottom: 4px; }
+.preview-slot { background: var(--grey-light); border-radius: 4px; padding: 3px 4px; margin-bottom: 3px; min-height: 24px; }
+.preview-slot.has-meal { background: var(--teal-light); color: var(--teal-dark); }
+.preview-slot.blocked { background: #f1f5f9; color: #94a3b8; font-style: italic; }
+.reasoning-box { background: var(--grey-light); border-radius: 6px; padding: 10px; font-size: 12px; color: #64748b; margin-top: 12px; line-height: 1.6; }
+
+/* CONTEXT MENU */
+.context-menu {
+  position: fixed; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px;
+  box-shadow: var(--shadow-lg); z-index: 2000; min-width: 180px; overflow: hidden;
+}
+.context-item { padding: 9px 14px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 8px; transition: background .1s; }
+.context-item:hover { background: var(--grey-light); }
+.context-item.danger { color: var(--red); }
+.context-sep { height: 1px; background: #e2e8f0; margin: 4px 0; }
+
+/* TOAST */
+#toast-container { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); z-index: 3000; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.toast { background: #1e293b; color: #fff; padding: 8px 16px; border-radius: 20px; font-size: 13px; opacity: 0; transform: translateY(8px); transition: all .3s; white-space: nowrap; max-width: 400px; }
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.success { background: var(--teal-dark); }
+.toast.error { background: var(--red); }
+.toast.warning { background: var(--amber); }
+
+/* API KEY MODAL */
+.api-key-info { font-size: 12px; color: #64748b; margin-bottom: 10px; line-height: 1.6; }
+
+/* PINS PANEL */
+.pins-list { display: flex; flex-direction: column; gap: 6px; }
+.pin-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--amber-light); border-radius: 6px; background: var(--amber-light); }
+.pin-item-info { flex: 1; font-size: 12px; }
+.pin-item-info strong { font-size: 13px; display: block; }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+  #sidebar { display: none; }
+  #topbar h1 { display: none; }
+  .view-btn { padding: 6px 8px; }
+}
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+.empty-state { text-align: center; color: #94a3b8; font-size: 13px; padding: 32px 16px; }
+.empty-state .icon { font-size: 32px; margin-bottom: 8px; }
+
+.pins-summary-btn { position: relative; }
+.pins-count-badge { position: absolute; top: -4px; right: -4px; background: var(--amber); color: #fff; font-size: 9px; border-radius: 50%; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+
+.recipe-search input { width: 100%; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <h1>🍽 Meal Planner</h1>
+  <div class="week-nav">
+    <button id="prev-week" title="Previous week">‹</button>
+    <span id="week-label"></span>
+    <button id="next-week" title="Next week">›</button>
+  </div>
+  <div class="view-toggle">
+    <button class="view-btn active" data-view="planner">Planner</button>
+    <button class="view-btn" data-view="shopping">Shopping</button>
+    <button class="view-btn" data-view="batch">Batch Prep</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="top-actions">
+    <button class="btn btn-secondary btn-sm pins-summary-btn" id="pins-btn" title="View pins">📌 Pins</button>
+    <button class="btn btn-amber btn-sm" id="ai-suggest-btn">✨ AI Suggest</button>
+    <button class="btn btn-secondary btn-sm" id="api-key-btn" title="Set API key">🔑</button>
+  </div>
+</div>
+
+<!-- APP BODY -->
+<div id="app-body">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div class="sidebar-tabs">
+      <div class="sidebar-tab active" data-tab="recipes">Recipes</div>
+      <div class="sidebar-tab" data-tab="pantry">Pantry</div>
+    </div>
+    <div class="sidebar-content" id="sidebar-recipes">
+      <div class="sidebar-header">
+        <h3>Recipe Library</h3>
+        <div style="display:flex;gap:4px">
+          <button class="btn btn-secondary btn-sm" id="import-url-btn" title="Import from URL">🔗</button>
+          <button class="btn btn-primary btn-sm" id="add-recipe-btn">+ Add</button>
+        </div>
+      </div>
+      <div class="recipe-search">
+        <input type="text" id="recipe-search" placeholder="Search recipes…">
+      </div>
+      <div id="recipe-list"></div>
+    </div>
+    <div class="sidebar-content" id="sidebar-pantry" style="display:none">
+      <div class="sidebar-header">
+        <h3>Pantry</h3>
+        <button class="btn btn-primary btn-sm" id="add-pantry-btn">+ Add</button>
+      </div>
+      <div id="pantry-list"></div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+    <div id="expiry-banner"></div>
+
+    <!-- PLANNER VIEW -->
+    <div id="planner-view">
+      <div class="meal-grid" id="meal-grid"></div>
+    </div>
+
+    <!-- SHOPPING VIEW -->
+    <div id="shopping-view">
+      <div class="shopping-actions">
+        <button class="btn btn-secondary btn-sm" id="copy-list-btn">📋 Copy list</button>
+        <button class="btn btn-secondary btn-sm" id="clear-checked-btn">✕ Clear checked</button>
+      </div>
+      <div id="shopping-content"></div>
+    </div>
+
+    <!-- BATCH VIEW -->
+    <div id="batch-view">
+      <div id="batch-content"></div>
+    </div>
+
+    <!-- CHAT RESPONSE -->
+    <div id="chat-response"></div>
+
+    <!-- CHAT BAR -->
+    <div id="chat-bar">
+      <textarea id="chat-input" placeholder="Ask about your meal plan… e.g. 'Swap Monday dinner to use the chicken'" rows="1"></textarea>
+      <button class="btn btn-primary" id="chat-send-btn">Send</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<script>
+// ============================================================
+// CONSTANTS & STATE
+// ============================================================
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const MEALS = ['Breakfast','Lunch','Dinner'];
+const KEYS = {
+  recipes: 'mmp_recipes',
+  pantry: 'mmp_pantry',
+  prefs: 'mmp_prefs',
+  plan: w => `mmp_plan_${w}`,
+  pins: w => `mmp_pins_${w}`,
+  shopping: w => `mmp_shopping_${w}`,
+};
+
+let state = {
+  recipes: [],
+  pantry: [],
+  prefs: { defaultServings: 4, apiKey: '' },
+  plan: {},      // { "0-Breakfast": { recipeId, servings, isLeftover, leftoverSource, isBlocked, blockedLabel } }
+  pins: {},      // { slots: { "0-Breakfast": recipeId }, plans: [recipeId] }
+  shopping: {},  // { "key": checked }
+  currentWeek: null,  // "2026-W22"
+  batchCache: null,   // { weekKey, tasks }
+};
+
+// ============================================================
+// UTILITIES
+// ============================================================
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+
+function today() {
+  return new Date();
+}
+
+function parseDate(str) {
+  if (!str) return null;
+  const [y, m, d] = str.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function daysUntil(dateStr) {
+  if (!dateStr) return Infinity;
+  const t = today();
+  const d = parseDate(dateStr);
+  if (!d) return Infinity;
+  const diff = Math.floor((d - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 86400000);
+  return diff;
+}
+
+function expiryClass(days) {
+  if (days <= 2) return 'red';
+  if (days <= 5) return 'amber';
+  return 'green';
+}
+
+function expiryLabel(days) {
+  if (days < 0) return 'Expired';
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  return `${days}d`;
+}
+
+// ISO week: "2026-W22"
+function getISOWeek(date) {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2,'0')}`;
+}
+
+function isoWeekToMonday(isoWeek) {
+  const [year, w] = isoWeek.split('-W');
+  const jan4 = new Date(Date.UTC(Number(year), 0, 4));
+  const jan4Day = jan4.getUTCDay() || 7;
+  const monday = new Date(jan4);
+  monday.setUTCDate(jan4.getUTCDate() - (jan4Day - 1) + (Number(w) - 1) * 7);
+  return monday;
+}
+
+function weekLabel(isoWeek) {
+  const mon = isoWeekToMonday(isoWeek);
+  const sun = new Date(mon);
+  sun.setUTCDate(mon.getUTCDate() + 6);
+  const [,w] = isoWeek.split('-W');
+  const fmt = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return `Week ${Number(w)} — ${fmt(mon)}–${fmt(sun).replace(/\d+ /,'')}`;
+}
+
+function getDatesForWeek(isoWeek) {
+  const mon = isoWeekToMonday(isoWeek);
+  return Array.from({length:7}, (_,i) => {
+    const d = new Date(mon);
+    d.setUTCDate(mon.getUTCDate() + i);
+    return d;
+  });
+}
+
+function changeWeek(delta) {
+  const mon = isoWeekToMonday(state.currentWeek);
+  mon.setUTCDate(mon.getUTCDate() + delta * 7);
+  state.currentWeek = getISOWeek(mon);
+  loadWeekData();
+  renderAll();
+  state.batchCache = null;
+}
+
+function slotKey(dayIdx, meal) { return `${dayIdx}-${meal}`; }
+
+// ============================================================
+// LOCAL STORAGE
+// ============================================================
+function loadData() {
+  state.recipes = JSON.parse(localStorage.getItem(KEYS.recipes) || 'null') || [];
+  state.pantry = JSON.parse(localStorage.getItem(KEYS.pantry) || 'null') || [];
+  state.prefs = { defaultServings: 4, apiKey: '', ...JSON.parse(localStorage.getItem(KEYS.prefs) || '{}') };
+  state.currentWeek = getISOWeek(today());
+  loadWeekData();
+  if (!state.recipes.length && !state.pantry.length) seedData();
+}
+
+function loadWeekData() {
+  state.plan = JSON.parse(localStorage.getItem(KEYS.plan(state.currentWeek)) || '{}');
+  state.pins = JSON.parse(localStorage.getItem(KEYS.pins(state.currentWeek)) || '{"slots":{},"plans":[]}');
+  state.shopping = JSON.parse(localStorage.getItem(KEYS.shopping(state.currentWeek)) || '{}');
+}
+
+function savePlan() { localStorage.setItem(KEYS.plan(state.currentWeek), JSON.stringify(state.plan)); }
+function savePins() { localStorage.setItem(KEYS.pins(state.currentWeek), JSON.stringify(state.pins)); }
+function saveShopping() { localStorage.setItem(KEYS.shopping(state.currentWeek), JSON.stringify(state.shopping)); }
+function saveRecipes() { localStorage.setItem(KEYS.recipes, JSON.stringify(state.recipes)); }
+function savePantry() { localStorage.setItem(KEYS.pantry, JSON.stringify(state.pantry)); }
+function savePrefs() { localStorage.setItem(KEYS.prefs, JSON.stringify(state.prefs)); }
+
+// ============================================================
+// SEED DATA
+// ============================================================
+function seedData() {
+  state.recipes = [
+    {
+      id: uuid(), name: 'Scrambled Eggs & Toast', mealType: 'Breakfast',
+      prepTimeMins: 10, baseServings: 2,
+      ingredients: [{name:'eggs',quantity:4,unit:'whole'},{name:'bread',quantity:2,unit:'slices'},{name:'butter',quantity:20,unit:'g'}],
+      notes: 'Season well, low heat.', isFavourite: false, tags: ['quick','vegetarian'],
+      makesLeftovers: false, leftoverMealType: 'Lunch'
+    },
+    {
+      id: uuid(), name: 'Overnight Oats', mealType: 'Breakfast',
+      prepTimeMins: 5, baseServings: 2,
+      ingredients: [{name:'rolled oats',quantity:100,unit:'g'},{name:'milk',quantity:200,unit:'ml'},{name:'honey',quantity:1,unit:'tbsp'},{name:'banana',quantity:1,unit:'whole'}],
+      notes: 'Prep the night before.', isFavourite: true, tags: ['no-cook','vegetarian'],
+      makesLeftovers: false, leftoverMealType: 'Lunch'
+    },
+    {
+      id: uuid(), name: 'Chicken & Rice Bowl', mealType: 'Lunch',
+      prepTimeMins: 25, baseServings: 4,
+      ingredients: [{name:'chicken breast',quantity:500,unit:'g'},{name:'basmati rice',quantity:200,unit:'g'},{name:'garlic',quantity:3,unit:'cloves'},{name:'soy sauce',quantity:2,unit:'tbsp'},{name:'spring onions',quantity:2,unit:'whole'}],
+      notes: 'Marinate chicken for 20 mins if time allows.', isFavourite: true, tags: ['protein','meal-prep'],
+      makesLeftovers: false, leftoverMealType: 'Lunch'
+    },
+    {
+      id: uuid(), name: 'Tomato Pasta', mealType: 'Lunch',
+      prepTimeMins: 20, baseServings: 4,
+      ingredients: [{name:'pasta',quantity:320,unit:'g'},{name:'tinned tomatoes',quantity:400,unit:'g'},{name:'garlic',quantity:2,unit:'cloves'},{name:'olive oil',quantity:2,unit:'tbsp'},{name:'basil',quantity:5,unit:'g'}],
+      notes: 'Add chilli flakes for heat.', isFavourite: false, tags: ['vegetarian','quick'],
+      makesLeftovers: false, leftoverMealType: 'Lunch'
+    },
+    {
+      id: uuid(), name: 'Roast Chicken', mealType: 'Dinner',
+      prepTimeMins: 90, baseServings: 4,
+      ingredients: [{name:'whole chicken',quantity:1.5,unit:'kg'},{name:'garlic',quantity:4,unit:'cloves'},{name:'lemon',quantity:1,unit:'whole'},{name:'olive oil',quantity:3,unit:'tbsp'},{name:'rosemary',quantity:10,unit:'g'}],
+      notes: 'Rest for 15 mins before carving.', isFavourite: true, tags: ['weekend','crowd-pleaser'],
+      makesLeftovers: true, leftoverMealType: 'Lunch'
+    },
+    {
+      id: uuid(), name: 'Chicken Stir Fry', mealType: 'Dinner',
+      prepTimeMins: 20, baseServings: 4,
+      ingredients: [{name:'chicken breast',quantity:400,unit:'g'},{name:'broccoli',quantity:200,unit:'g'},{name:'garlic',quantity:3,unit:'cloves'},{name:'soy sauce',quantity:3,unit:'tbsp'},{name:'basmati rice',quantity:200,unit:'g'},{name:'sesame oil',quantity:1,unit:'tbsp'}],
+      notes: 'High heat for best results.', isFavourite: false, tags: ['quick','asian'],
+      makesLeftovers: true, leftoverMealType: 'Lunch'
+    },
+    {
+      id: uuid(), name: 'Lentil Soup', mealType: 'Dinner',
+      prepTimeMins: 45, baseServings: 6,
+      ingredients: [{name:'red lentils',quantity:300,unit:'g'},{name:'tinned tomatoes',quantity:400,unit:'g'},{name:'garlic',quantity:3,unit:'cloves'},{name:'onion',quantity:1,unit:'whole'},{name:'cumin',quantity:1,unit:'tsp'},{name:'vegetable stock',quantity:1,unit:'L'}],
+      notes: 'Blitz half for creamier texture.', isFavourite: false, tags: ['vegetarian','meal-prep','budget'],
+      makesLeftovers: true, leftoverMealType: 'Lunch'
+    },
+    {
+      id: uuid(), name: 'Salmon & Veg', mealType: 'Dinner',
+      prepTimeMins: 30, baseServings: 4,
+      ingredients: [{name:'salmon fillets',quantity:600,unit:'g'},{name:'broccoli',quantity:250,unit:'g'},{name:'lemon',quantity:1,unit:'whole'},{name:'olive oil',quantity:2,unit:'tbsp'},{name:'garlic',quantity:2,unit:'cloves'}],
+      notes: 'Bake at 200°C for 15 mins.', isFavourite: true, tags: ['healthy','quick'],
+      makesLeftovers: false, leftoverMealType: 'Lunch'
+    },
+  ];
+
+  const pad = n => String(n).padStart(2,'0');
+  const future = d => {
+    const dt = new Date();
+    dt.setDate(dt.getDate() + d);
+    return `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`;
+  };
+
+  state.pantry = [
+    { id: uuid(), name: 'chicken breast', quantity: 400, unit: 'g', expiryDate: future(1) },
+    { id: uuid(), name: 'broccoli', quantity: 1, unit: 'head', expiryDate: future(2) },
+    { id: uuid(), name: 'garlic', quantity: 6, unit: 'cloves', expiryDate: future(4) },
+    { id: uuid(), name: 'basmati rice', quantity: 500, unit: 'g', expiryDate: future(5) },
+    { id: uuid(), name: 'olive oil', quantity: 500, unit: 'ml', expiryDate: future(180) },
+    { id: uuid(), name: 'soy sauce', quantity: 250, unit: 'ml', expiryDate: future(365) },
+  ];
+
+  saveRecipes();
+  savePantry();
+  showToast('Seeded with sample recipes and pantry items', 'success');
+}
+
+// ============================================================
+// BADGE / ANALYSIS LOGIC
+// ============================================================
+function getSharedIngredients() {
+  // Returns map: ingredientNameLower -> [slotKey, ...]
+  const map = {};
+  for (const [sk, cell] of Object.entries(state.plan)) {
+    if (!cell || cell.isBlocked || cell.isLeftover) continue;
+    const r = state.recipes.find(r => r.id === cell.recipeId);
+    if (!r) continue;
+    for (const ing of r.ingredients) {
+      const n = ing.name.toLowerCase();
+      if (!map[n]) map[n] = [];
+      map[n].push(sk);
+    }
+  }
+  return map;
+}
+
+function slotHasBatch(sk) {
+  const shared = getSharedIngredients();
+  const cell = state.plan[sk];
+  if (!cell || cell.isBlocked || cell.isLeftover) return false;
+  const r = state.recipes.find(r => r.id === cell.recipeId);
+  if (!r) return false;
+  return r.ingredients.some(ing => (shared[ing.name.toLowerCase()] || []).length >= 2);
+}
+
+function slotHasExpiry(sk) {
+  const cell = state.plan[sk];
+  if (!cell || cell.isBlocked || cell.isLeftover) return false;
+  const r = state.recipes.find(r => r.id === cell.recipeId);
+  if (!r) return false;
+  return r.ingredients.some(ing => {
+    const p = state.pantry.find(p => p.name.toLowerCase() === ing.name.toLowerCase());
+    return p && daysUntil(p.expiryDate) <= 4;
+  });
+}
+
+// ============================================================
+// LEFTOVER LOGIC
+// ============================================================
+function findNextFreeSlot(startDayIdx, mealType) {
+  for (let d = startDayIdx; d < 7; d++) {
+    const k = slotKey(d, mealType);
+    if (!state.plan[k]) return k;
+  }
+  return null;
+}
+
+function assignLeftover(sourceDayIdx, sourceMealType, recipeId) {
+  const r = state.recipes.find(r => r.id === recipeId);
+  if (!r || !r.makesLeftovers) return;
+  const targetMealType = r.leftoverMealType || 'Lunch';
+  const targetSlot = findNextFreeSlot(sourceDayIdx + 1, targetMealType);
+  if (targetSlot) {
+    state.plan[targetSlot] = {
+      isLeftover: true,
+      leftoverSource: slotKey(sourceDayIdx, sourceMealType),
+      recipeId,
+      servings: 2,
+    };
+    savePlan();
+  } else {
+    showToast(`No free ${targetMealType} slot for ${r.name} leftovers this week`, 'warning');
+  }
+}
+
+function removeLeftoversFor(sk) {
+  for (const [k, cell] of Object.entries(state.plan)) {
+    if (cell && cell.isLeftover && cell.leftoverSource === sk) {
+      delete state.plan[k];
+    }
+  }
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function renderAll() {
+  document.getElementById('week-label').textContent = weekLabel(state.currentWeek);
+  renderSidebar();
+  renderGrid();
+  renderExpiryBanner();
+  renderPinsCount();
+  const activeView = document.querySelector('.view-btn.active')?.dataset.view || 'planner';
+  if (activeView === 'shopping') renderShoppingList();
+  if (activeView === 'batch') renderBatchPrep();
+}
+
+function renderSidebar() {
+  renderRecipeList();
+  renderPantryList();
+}
+
+function renderRecipeList() {
+  const search = document.getElementById('recipe-search').value.toLowerCase();
+  const container = document.getElementById('recipe-list');
+  const filtered = state.recipes.filter(r =>
+    !search || r.name.toLowerCase().includes(search) || r.tags.some(t => t.toLowerCase().includes(search))
+  );
+  if (!filtered.length) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">🍳</div>No recipes yet</div>';
+    return;
+  }
+  container.innerHTML = filtered.map(r => {
+    const isPlanPinned = (state.pins.plans || []).includes(r.id);
+    return `
+      <div class="recipe-card" data-id="${r.id}">
+        <button class="fav-btn ${r.isFavourite?'active':''}" data-fav="${r.id}" title="Favourite">★</button>
+        <div class="recipe-card-title">${esc(r.name)}</div>
+        <div class="recipe-card-meta">
+          <span>${r.mealType}</span>
+          <span>⏱ ${r.prepTimeMins}min</span>
+          <span>🍽 ${r.baseServings} servings</span>
+          ${r.makesLeftovers ? '<span>↩ leftovers</span>' : ''}
+        </div>
+        <div class="recipe-card-tags">
+          ${r.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}
+        </div>
+        ${isPlanPinned ? `<div class="plan-pin-badge">📌 Pinned this week</div>` : ''}
+      </div>`;
+  }).join('');
+}
+
+function renderPantryList() {
+  const container = document.getElementById('pantry-list');
+  const sorted = [...state.pantry].sort((a,b) => daysUntil(a.expiryDate) - daysUntil(b.expiryDate));
+  if (!sorted.length) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">🥫</div>Pantry is empty</div>';
+    return;
+  }
+  container.innerHTML = sorted.map(p => {
+    const days = daysUntil(p.expiryDate);
+    const cls = expiryClass(days);
+    return `
+      <div class="pantry-item">
+        <div class="pantry-dot ${cls}"></div>
+        <div class="pantry-item-info">
+          <div class="pantry-item-name">${esc(p.name)}</div>
+          <div class="pantry-item-qty">${p.quantity} ${esc(p.unit)}</div>
+        </div>
+        <div class="pantry-item-expiry ${cls}">${expiryLabel(days)}</div>
+        <button class="remove-btn" data-remove-pantry="${p.id}" title="Remove">×</button>
+      </div>`;
+  }).join('');
+}
+
+function renderExpiryBanner() {
+  const banner = document.getElementById('expiry-banner');
+  const urgent = state.pantry.filter(p => daysUntil(p.expiryDate) <= 2);
+  if (!urgent.length) { banner.style.display = 'none'; return; }
+
+  // Find which are covered by plan
+  const plannedIngredients = new Set();
+  for (const cell of Object.values(state.plan)) {
+    if (!cell || cell.isBlocked) continue;
+    const r = state.recipes.find(r => r.id === cell.recipeId);
+    if (r) r.ingredients.forEach(i => plannedIngredients.add(i.name.toLowerCase()));
+  }
+
+  const uncovered = urgent.filter(p => !plannedIngredients.has(p.name.toLowerCase()));
+  if (!uncovered.length) { banner.style.display = 'none'; return; }
+
+  banner.style.display = 'block';
+  banner.innerHTML = `
+    <div class="expiry-banner-title">⚠️ Expiring soon — not yet in plan:</div>
+    <div class="expiry-banner-items">
+      ${uncovered.map(p => `
+        <div class="expiry-banner-item">
+          <strong>${esc(p.name)}</strong>
+          <span>${expiryLabel(daysUntil(p.expiryDate))}</span>
+          <button class="btn btn-secondary btn-sm" data-find-recipe="${esc(p.name)}">Find recipe</button>
+        </div>`).join('')}
+    </div>`;
+}
+
+function renderGrid() {
+  const grid = document.getElementById('meal-grid');
+  const dates = getDatesForWeek(state.currentWeek);
+  const todayStr = today().toDateString();
+  const isCurrentWeek = state.currentWeek === getISOWeek(today());
+
+  let html = '<div class="meal-grid-header">';
+  html += '<div></div>';
+  dates.forEach((d, i) => {
+    const isToday = isCurrentWeek && d.toDateString() === todayStr;
+    html += `<div class="day-header${isToday?' today':''}">
+      <span class="date-num">${d.getUTCDate()}</span>
+      ${DAYS[i]}
+    </div>`;
+  });
+  html += '</div>';
+
+  MEALS.forEach(meal => {
+    html += '<div class="meal-row">';
+    html += `<div class="meal-type-label">${meal}</div>`;
+    dates.forEach((d, dayIdx) => {
+      const sk = slotKey(dayIdx, meal);
+      const cell = state.plan[sk];
+      const isToday = isCurrentWeek && d.toDateString() === todayStr;
+      const isPinned = (state.pins.slots || {})[sk];
+      html += renderCell(sk, cell, isToday, isPinned);
+    });
+    html += '</div>';
+  });
+
+  grid.innerHTML = html;
+}
+
+function renderCell(sk, cell, isToday, isPinnedSlot) {
+  let classes = ['meal-cell'];
+  if (isToday) classes.push('today-col');
+
+  if (!cell) {
+    return `<div class="${classes.join(' ')} empty" data-slot="${sk}">
+      <span class="meal-add-hint">+ Add</span>
+      <span class="meal-block-hint">Block</span>
+    </div>`;
+  }
+
+  if (cell.isBlocked) {
+    return `<div class="${classes.join(' ')} blocked" data-slot="${sk}">
+      <div class="blocked-hatch"></div>
+      <div class="meal-blocked-label">🚫 ${esc(cell.blockedLabel || 'Eating out')}</div>
+    </div>`;
+  }
+
+  const r = state.recipes.find(r => r.id === cell.recipeId);
+  if (!r) {
+    return `<div class="${classes.join(' ')} empty" data-slot="${sk}">
+      <span class="meal-add-hint">+ Add</span>
+    </div>`;
+  }
+
+  if (cell.isLeftover) classes.push('leftover');
+  else classes.push('assigned');
+  if (isPinnedSlot) classes.push('pinned-slot');
+
+  const badges = [];
+  if (cell.isLeftover) badges.push('<span class="badge badge-leftover">↩ leftover</span>');
+  if (!cell.isLeftover && slotHasBatch(sk)) badges.push('<span class="badge badge-batch">⚡ batch</span>');
+  if (!cell.isLeftover && slotHasExpiry(sk)) badges.push('<span class="badge badge-expiry">⚠ expiry</span>');
+  if (isPinnedSlot) badges.push('<span class="badge badge-pinned">📌 pinned</span>');
+
+  return `<div class="${classes.join(' ')}" data-slot="${sk}">
+    ${isPinnedSlot ? '<span class="meal-cell-pin-icon">📌</span>' : ''}
+    <div class="meal-recipe-name">${esc(r.name)}</div>
+    <div class="meal-recipe-meta">⏱ ${r.prepTimeMins}min · ${cell.servings || r.baseServings} servings</div>
+    ${badges.length ? `<div class="meal-badges">${badges.join('')}</div>` : ''}
+  </div>`;
+}
+
+function renderPinsCount() {
+  const btn = document.getElementById('pins-btn');
+  const total = Object.keys(state.pins.slots || {}).length + (state.pins.plans || []).length;
+  const existing = btn.querySelector('.pins-count-badge');
+  if (existing) existing.remove();
+  if (total > 0) {
+    btn.insertAdjacentHTML('beforeend', `<span class="pins-count-badge">${total}</span>`);
+  }
+}
+
+// ============================================================
+// SHOPPING LIST
+// ============================================================
+function computeShoppingList() {
+  const ingMap = {}; // name -> { quantity, unit, meals: [], inPantry: false }
+
+  for (const [sk, cell] of Object.entries(state.plan)) {
+    if (!cell || cell.isBlocked || cell.isLeftover) continue;
+    const r = state.recipes.find(r => r.id === cell.recipeId);
+    if (!r) continue;
+    const servings = cell.servings || r.baseServings;
+    const scale = servings / r.baseServings;
+    const [dayIdx, meal] = sk.split('-');
+    const dayName = DAYS[Number(dayIdx)];
+    for (const ing of r.ingredients) {
+      const key = ing.name.toLowerCase();
+      if (!ingMap[key]) ingMap[key] = { name: ing.name, quantity: 0, unit: ing.unit, meals: [], inPantry: false };
+      ingMap[key].quantity += ing.quantity * scale;
+      ingMap[key].meals.push(`${dayName} ${meal}`);
+    }
+  }
+
+  // Mark pantry items
+  for (const item of Object.values(ingMap)) {
+    const found = state.pantry.find(p => p.name.toLowerCase() === item.name.toLowerCase());
+    if (found) item.inPantry = true;
+  }
+
+  return Object.values(ingMap);
+}
+
+function renderShoppingList() {
+  const container = document.getElementById('shopping-content');
+  const items = computeShoppingList();
+
+  if (!items.length) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">🛒</div>No meals planned yet</div>';
+    return;
+  }
+
+  const toBuy = items.filter(i => !i.inPantry);
+  const haveAlready = items.filter(i => i.inPantry);
+
+  const renderItems = (list) => list.map(item => {
+    const key = item.name.toLowerCase();
+    const checked = state.shopping[key] || false;
+    const qty = item.quantity % 1 === 0 ? item.quantity : item.quantity.toFixed(1);
+    const mealBadge = item.meals.length >= 2 ? `<span class="shopping-meal-badge">${item.meals.length}× meals</span>` : '';
+    return `
+      <div class="shopping-item${checked?' checked':''}" data-shop-item="${key}">
+        <input type="checkbox" id="shop-${key}" ${checked?'checked':''} data-shop-check="${key}">
+        <label for="shop-${key}">${esc(item.name)}</label>
+        <span class="shopping-qty">${qty} ${esc(item.unit)}</span>
+        ${mealBadge}
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    ${toBuy.length ? `
+      <div class="shopping-section">
+        <h3>🛒 To buy (${toBuy.length})</h3>
+        ${renderItems(toBuy)}
+      </div>` : ''}
+    ${haveAlready.length ? `
+      <div class="shopping-section">
+        <h3>✅ Already have (${haveAlready.length})</h3>
+        ${renderItems(haveAlready)}
+      </div>` : ''}`;
+}
+
+// ============================================================
+// BATCH PREP VIEW
+// ============================================================
+function renderBatchPrep() {
+  const container = document.getElementById('batch-content');
+  const shared = getSharedIngredients();
+  const batchIngs = Object.entries(shared).filter(([,slots]) => slots.length >= 2);
+
+  let html = '';
+
+  // Prep-once ingredients
+  html += '<div class="batch-section"><h3>⚡ Prep-Once Ingredients</h3>';
+  if (!batchIngs.length) {
+    html += '<div class="empty-state">No shared ingredients this week. Try planning more meals.</div>';
+  } else {
+    for (const [name, slots] of batchIngs) {
+      let totalQty = 0;
+      const meals = slots.map(sk => {
+        const cell = state.plan[sk];
+        const r = state.recipes.find(r => r.id === cell?.recipeId);
+        if (!r) return sk;
+        const ing = r.ingredients.find(i => i.name.toLowerCase() === name);
+        const scale = (cell.servings || r.baseServings) / r.baseServings;
+        if (ing) totalQty += ing.quantity * scale;
+        const [d] = sk.split('-');
+        return `${DAYS[Number(d)]} ${sk.split('-')[1]} (${r.name})`;
+      });
+      const qty = totalQty % 1 === 0 ? totalQty : totalQty.toFixed(1);
+      const firstCell = state.plan[slots[0]];
+      const firstR = firstCell ? state.recipes.find(r => r.id === firstCell.recipeId) : null;
+      const unit = firstR?.ingredients.find(i => i.name.toLowerCase() === name)?.unit || '';
+      html += `<div class="batch-ingredient-row">
+        <div class="batch-ingredient-name">${esc(name)}</div>
+        <div class="batch-ingredient-detail">
+          <strong>${qty} ${esc(unit)}</strong> total · used in: ${meals.join(', ')}
+        </div>
+      </div>`;
+    }
+  }
+  html += '</div>';
+
+  // AI-generated tasks
+  html += '<div class="batch-section"><h3>🤖 AI Prep Suggestions</h3>';
+  if (state.batchCache && state.batchCache.weekKey === state.currentWeek) {
+    html += state.batchCache.tasks;
+  } else {
+    html += `<div id="batch-ai-placeholder">
+      <button class="btn btn-primary" id="gen-batch-btn">✨ Generate prep suggestions</button>
+    </div>`;
+  }
+  html += '</div>';
+
+  container.innerHTML = html;
+}
+
+// ============================================================
+// MODAL SYSTEM
+// ============================================================
+let activeModal = null;
+
+function openModal(html, onClose) {
+  closeModal();
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop';
+  backdrop.innerHTML = html;
+  backdrop.addEventListener('click', e => { if (e.target === backdrop) { if (onClose) onClose(); closeModal(); } });
+  document.body.appendChild(backdrop);
+  activeModal = { el: backdrop, onClose };
+  backdrop.querySelector('.modal-close')?.addEventListener('click', () => { if (onClose) onClose(); closeModal(); });
+  return backdrop;
+}
+
+function closeModal() {
+  if (activeModal) {
+    activeModal.el.remove();
+    activeModal = null;
+  }
+}
+
+// ============================================================
+// CONTEXT MENU
+// ============================================================
+let contextMenu = null;
+
+function showContextMenu(x, y, items) {
+  removeContextMenu();
+  const menu = document.createElement('div');
+  menu.className = 'context-menu';
+  menu.style.left = `${Math.min(x, window.innerWidth - 200)}px`;
+  menu.style.top = `${Math.min(y, window.innerHeight - 200)}px`;
+  menu.innerHTML = items.map((item, i) => {
+    if (item === 'sep') return '<div class="context-sep"></div>';
+    return `<div class="context-item${item.danger?' danger':''}" data-ctx="${i}">${item.icon||''} ${item.label}</div>`;
+  }).join('');
+  document.body.appendChild(menu);
+  contextMenu = menu;
+  menu.addEventListener('click', e => {
+    const idx = e.target.closest('[data-ctx]')?.dataset.ctx;
+    if (idx != null) {
+      const item = items[Number(idx)];
+      if (item && item.action) item.action();
+      removeContextMenu();
+    }
+  });
+}
+
+function removeContextMenu() {
+  if (contextMenu) { contextMenu.remove(); contextMenu = null; }
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(msg, type = '') {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = msg;
+  container.appendChild(toast);
+  requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add('show')));
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
+
+// ============================================================
+// ESCAPE HELPER
+// ============================================================
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ============================================================
+// RECIPE MODAL
+// ============================================================
+function openRecipeModal(recipe = null) {
+  const isEdit = !!recipe;
+  const r = recipe || {
+    id: uuid(), name: '', mealType: 'Dinner', prepTimeMins: 30, baseServings: 4,
+    ingredients: [{name:'',quantity:'',unit:''}],
+    notes: '', isFavourite: false, tags: [], makesLeftovers: false, leftoverMealType: 'Lunch'
+  };
+
+  const modal = openModal(`
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2>${isEdit ? 'Edit Recipe' : 'Add Recipe'}</h2>
+        <button class="modal-close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Recipe name</label>
+            <input type="text" id="r-name" value="${esc(r.name)}" placeholder="e.g. Chicken Stir Fry">
+          </div>
+          <div class="form-group">
+            <label>Meal type</label>
+            <select id="r-type">
+              ${MEALS.map(m=>`<option value="${m}" ${r.mealType===m?'selected':''}>${m}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Prep + cook time (mins)</label>
+            <input type="number" id="r-time" value="${r.prepTimeMins}" min="1">
+          </div>
+          <div class="form-group">
+            <label>Base servings</label>
+            <input type="number" id="r-servings" value="${r.baseServings}" min="1">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Tags (comma-separated)</label>
+          <input type="text" id="r-tags" value="${esc(r.tags.join(', '))}" placeholder="e.g. quick, vegetarian, meal-prep">
+        </div>
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="r-leftovers" ${r.makesLeftovers?'checked':''}>
+            Makes leftovers (generates next-day meal)
+          </label>
+        </div>
+        <div class="form-group" id="leftover-type-group" style="${r.makesLeftovers?'':'display:none'}">
+          <label>Leftover meal type</label>
+          <select id="r-leftover-type">
+            ${MEALS.map(m=>`<option value="${m}" ${r.leftoverMealType===m?'selected':''}>${m}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-section-title">Ingredients</div>
+        <div id="ingredients-list">
+          ${r.ingredients.map((ing, i) => ingredientRow(i, ing)).join('')}
+        </div>
+        <button class="btn btn-secondary btn-sm" id="add-ingredient-btn">+ Add ingredient</button>
+        <div class="form-group" style="margin-top:14px">
+          <label>Notes</label>
+          <textarea id="r-notes" rows="2">${esc(r.notes)}</textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        ${isEdit ? `<button class="btn btn-secondary" id="delete-recipe-btn" style="margin-right:auto;color:var(--red)">Delete</button>` : ''}
+        <button class="btn btn-secondary" id="cancel-recipe-btn">Cancel</button>
+        <button class="btn btn-primary" id="save-recipe-btn">${isEdit ? 'Save changes' : 'Add recipe'}</button>
+      </div>
+    </div>`);
+
+  modal.querySelector('#r-leftovers').addEventListener('change', e => {
+    modal.querySelector('#leftover-type-group').style.display = e.target.checked ? '' : 'none';
+  });
+
+  modal.querySelector('#add-ingredient-btn').addEventListener('click', () => {
+    const list = modal.querySelector('#ingredients-list');
+    const idx = list.querySelectorAll('.ingredient-row').length;
+    list.insertAdjacentHTML('beforeend', ingredientRow(idx, {name:'',quantity:'',unit:''}));
+  });
+
+  modal.querySelector('#cancel-recipe-btn').addEventListener('click', closeModal);
+
+  if (isEdit) {
+    modal.querySelector('#delete-recipe-btn').addEventListener('click', () => {
+      if (confirm(`Delete "${r.name}"?`)) {
+        state.recipes = state.recipes.filter(x => x.id !== r.id);
+        saveRecipes();
+        showToast(`Deleted "${r.name}"`, 'error');
+        closeModal();
+        renderSidebar();
+      }
+    });
+  }
+
+  modal.querySelector('#save-recipe-btn').addEventListener('click', () => {
+    const name = modal.querySelector('#r-name').value.trim();
+    if (!name) { showToast('Recipe name is required', 'error'); return; }
+    const rows = modal.querySelectorAll('.ingredient-row');
+    const ingredients = [];
+    rows.forEach(row => {
+      const n = row.querySelector('.ing-name').value.trim();
+      const q = parseFloat(row.querySelector('.ing-qty').value);
+      const u = row.querySelector('.ing-unit').value.trim();
+      if (n) ingredients.push({ name: n, quantity: isNaN(q) ? 0 : q, unit: u });
+    });
+    const updated = {
+      ...r,
+      name,
+      mealType: modal.querySelector('#r-type').value,
+      prepTimeMins: parseInt(modal.querySelector('#r-time').value) || 30,
+      baseServings: parseInt(modal.querySelector('#r-servings').value) || 4,
+      tags: modal.querySelector('#r-tags').value.split(',').map(t=>t.trim()).filter(Boolean),
+      makesLeftovers: modal.querySelector('#r-leftovers').checked,
+      leftoverMealType: modal.querySelector('#r-leftover-type').value,
+      notes: modal.querySelector('#r-notes').value,
+      ingredients,
+    };
+    if (isEdit) {
+      const idx = state.recipes.findIndex(x => x.id === r.id);
+      state.recipes[idx] = updated;
+    } else {
+      state.recipes.push(updated);
+    }
+    saveRecipes();
+    showToast(`${isEdit ? 'Updated' : 'Added'} "${name}"`, 'success');
+    closeModal();
+    renderSidebar();
+  });
+}
+
+function ingredientRow(i, ing) {
+  return `<div class="ingredient-row">
+    <input class="ing-name" type="text" value="${esc(ing.name)}" placeholder="Ingredient name">
+    <input class="ing-qty" type="number" value="${ing.quantity||''}" placeholder="Qty" min="0" step="any">
+    <input class="ing-unit" type="text" value="${esc(ing.unit||'')}" placeholder="Unit">
+    <button class="remove-btn" onclick="this.closest('.ingredient-row').remove()" title="Remove">×</button>
+  </div>`;
+}
+
+// ============================================================
+// PANTRY MODAL
+// ============================================================
+function openPantryModal() {
+  const modal = openModal(`
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Add Pantry Item</h2>
+        <button class="modal-close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Item name</label>
+          <input type="text" id="p-name" placeholder="e.g. garlic">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Quantity</label>
+            <input type="number" id="p-qty" value="1" min="0" step="any">
+          </div>
+          <div class="form-group">
+            <label>Unit</label>
+            <input type="text" id="p-unit" placeholder="e.g. g, cloves, whole">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Expiry date</label>
+          <input type="date" id="p-expiry">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="cancel-pantry-btn">Cancel</button>
+        <button class="btn btn-primary" id="save-pantry-btn">Add item</button>
+      </div>
+    </div>`);
+
+  modal.querySelector('#cancel-pantry-btn').addEventListener('click', closeModal);
+  modal.querySelector('#save-pantry-btn').addEventListener('click', () => {
+    const name = modal.querySelector('#p-name').value.trim();
+    if (!name) { showToast('Item name is required', 'error'); return; }
+    const item = {
+      id: uuid(),
+      name,
+      quantity: parseFloat(modal.querySelector('#p-qty').value) || 0,
+      unit: modal.querySelector('#p-unit').value.trim(),
+      expiryDate: modal.querySelector('#p-expiry').value || null,
+    };
+    state.pantry.push(item);
+    savePantry();
+    showToast(`Added "${name}" to pantry`, 'success');
+    closeModal();
+    renderSidebar();
+    renderExpiryBanner();
+  });
+}
+
+// ============================================================
+// ASSIGN MEAL MODAL
+// ============================================================
+function openAssignModal(sk, filterIngredient = null) {
+  const [dayIdx, meal] = sk.split('-');
+  const dayName = DAYS[Number(dayIdx)];
+  const currentCell = state.plan[sk];
+  const currentRecipeId = currentCell?.recipeId;
+  const currentServings = currentCell?.servings || state.prefs.defaultServings;
+  let selectedId = currentRecipeId || null;
+  let servings = currentServings;
+
+  const compatibleRecipes = state.recipes.filter(r => r.mealType === meal);
+
+  const modal = openModal(`
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2>Assign meal — ${dayName} ${meal}</h2>
+        <button class="modal-close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="assign-filter">
+          <input type="text" id="assign-search" placeholder="Search recipes…" value="${esc(filterIngredient||'')}">
+        </div>
+        <div class="assign-recipe-list" id="assign-list"></div>
+        <div style="margin-top:12px; border-top:1px solid #e2e8f0; padding-top:12px;">
+          <label>Servings for this meal</label>
+          <div class="serving-ctrl">
+            <button id="serv-minus">−</button>
+            <span id="serv-display">${servings} servings</span>
+            <button id="serv-plus">+</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        ${currentCell && !currentCell.isBlocked ? `<button class="btn btn-secondary" id="clear-slot-btn" style="margin-right:auto">Clear slot</button>` : ''}
+        <button class="btn btn-secondary" id="block-slot-btn">🚫 Block slot</button>
+        <button class="btn btn-secondary" id="cancel-assign-btn">Cancel</button>
+        <button class="btn btn-primary" id="confirm-assign-btn" disabled>Assign</button>
+      </div>
+    </div>`);
+
+  const updateList = (search = '') => {
+    const searchLow = search.toLowerCase();
+    const list = modal.querySelector('#assign-list');
+    const filtered = compatibleRecipes.filter(r =>
+      !searchLow || r.name.toLowerCase().includes(searchLow) ||
+      r.ingredients.some(i => i.name.toLowerCase().includes(searchLow)) ||
+      r.tags.some(t => t.toLowerCase().includes(searchLow))
+    );
+    if (!filtered.length) {
+      list.innerHTML = '<div class="empty-state">No matching recipes</div>';
+      return;
+    }
+    list.innerHTML = filtered.map(r => {
+      const hasBatch = r.ingredients.some(ing => {
+        const shared = getSharedIngredients();
+        return (shared[ing.name.toLowerCase()] || []).length >= 1;
+      });
+      const hasExpiry = r.ingredients.some(ing => {
+        const p = state.pantry.find(p => p.name.toLowerCase() === ing.name.toLowerCase());
+        return p && daysUntil(p.expiryDate) <= 4;
+      });
+      return `<div class="assign-recipe-item${r.id===selectedId?' selected':''}" data-rid="${r.id}">
+        <div>
+          <div class="name">${esc(r.name)}</div>
+          <div class="meta">⏱ ${r.prepTimeMins}min · ${r.baseServings} servings${r.makesLeftovers?' · ↩ leftovers':''}</div>
+          <div class="meal-badges" style="margin-top:4px">
+            ${hasExpiry?'<span class="badge badge-expiry">⚠ uses expiring</span>':''}
+            ${hasBatch?'<span class="badge badge-batch">⚡ batch potential</span>':''}
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+
+    list.querySelectorAll('.assign-recipe-item').forEach(el => {
+      el.addEventListener('click', () => {
+        selectedId = el.dataset.rid;
+        list.querySelectorAll('.assign-recipe-item').forEach(e => e.classList.remove('selected'));
+        el.classList.add('selected');
+        modal.querySelector('#confirm-assign-btn').disabled = false;
+      });
+    });
+  };
+
+  updateList(filterIngredient || '');
+  if (selectedId) modal.querySelector('#confirm-assign-btn').disabled = false;
+
+  modal.querySelector('#assign-search').addEventListener('input', e => updateList(e.target.value));
+
+  modal.querySelector('#serv-minus').addEventListener('click', () => {
+    servings = Math.max(1, servings - 1);
+    modal.querySelector('#serv-display').textContent = `${servings} servings`;
+  });
+  modal.querySelector('#serv-plus').addEventListener('click', () => {
+    servings = Math.min(20, servings + 1);
+    modal.querySelector('#serv-display').textContent = `${servings} servings`;
+  });
+
+  modal.querySelector('#cancel-assign-btn').addEventListener('click', closeModal);
+
+  modal.querySelector('#block-slot-btn').addEventListener('click', () => {
+    const label = prompt('Block reason (or leave blank for "Eating out"):') ?? 'Eating out';
+    removeLeftoversFor(sk);
+    state.plan[sk] = { isBlocked: true, blockedLabel: label || 'Eating out' };
+    savePlan();
+    showToast(`Blocked ${dayName} ${meal}`, '');
+    closeModal();
+    renderGrid();
+    renderExpiryBanner();
+  });
+
+  if (modal.querySelector('#clear-slot-btn')) {
+    modal.querySelector('#clear-slot-btn').addEventListener('click', () => {
+      removeLeftoversFor(sk);
+      delete state.plan[sk];
+      savePlan();
+      showToast('Slot cleared', '');
+      closeModal();
+      renderGrid();
+      renderExpiryBanner();
+    });
+  }
+
+  modal.querySelector('#confirm-assign-btn').addEventListener('click', () => {
+    if (!selectedId) return;
+    const r = state.recipes.find(r => r.id === selectedId);
+    // Remove old leftovers if replacing
+    removeLeftoversFor(sk);
+    state.plan[sk] = { recipeId: selectedId, servings };
+    // Assign leftover if applicable
+    if (r.makesLeftovers) {
+      const [dayIdx] = sk.split('-');
+      assignLeftover(Number(dayIdx), meal, selectedId);
+    }
+    // Apply slot pin
+    if ((state.pins.slots || {})[sk] === undefined && false) {} // no auto-pin
+    savePlan();
+    showToast(`Assigned "${r.name}" to ${dayName} ${meal}`, 'success');
+    closeModal();
+    renderGrid();
+    renderExpiryBanner();
+    state.batchCache = null;
+  });
+}
+
+// ============================================================
+// PINS MODAL
+// ============================================================
+function openPinsModal() {
+  const slotPins = state.pins.slots || {};
+  const planPins = state.pins.plans || [];
+
+  const modal = openModal(`
+    <div class="modal">
+      <div class="modal-header">
+        <h2>📌 Pins this week</h2>
+        <button class="modal-close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-section-title">Slot pins (locked to exact day & meal)</div>
+        ${Object.keys(slotPins).length === 0 ? '<p style="color:#94a3b8;font-size:13px">No slot pins</p>' :
+          Object.entries(slotPins).map(([sk, rid]) => {
+            const r = state.recipes.find(r => r.id === rid);
+            const [d, m] = sk.split('-');
+            return `<div class="pin-item">
+              <div class="pin-item-info">
+                <strong>${esc(r?.name||'Unknown')}</strong>
+                <span>${DAYS[Number(d)]} ${m}</span>
+              </div>
+              <button class="btn btn-secondary btn-sm" data-unpin-slot="${sk}">Remove</button>
+            </div>`;
+          }).join('')}
+        <div class="form-section-title" style="margin-top:16px">Plan pins (schedule anywhere this week)</div>
+        ${planPins.length === 0 ? '<p style="color:#94a3b8;font-size:13px">No plan pins</p>' :
+          planPins.map(rid => {
+            const r = state.recipes.find(r => r.id === rid);
+            return `<div class="pin-item">
+              <div class="pin-item-info">
+                <strong>${esc(r?.name||'Unknown')}</strong>
+              </div>
+              <button class="btn btn-secondary btn-sm" data-unpin-plan="${rid}">Remove</button>
+            </div>`;
+          }).join('')}
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="clear-all-pins-btn" style="color:var(--red);margin-right:auto">Clear all pins</button>
+        <button class="btn btn-primary" id="close-pins-btn">Done</button>
+      </div>
+    </div>`);
+
+  modal.querySelector('#close-pins-btn').addEventListener('click', closeModal);
+  modal.querySelector('#clear-all-pins-btn').addEventListener('click', () => {
+    if (confirm('Clear all pins for this week?')) {
+      state.pins = { slots: {}, plans: [] };
+      savePins();
+      showToast('All pins cleared', '');
+      closeModal();
+      renderGrid();
+      renderSidebar();
+      renderPinsCount();
+    }
+  });
+
+  modal.querySelectorAll('[data-unpin-slot]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      delete state.pins.slots[btn.dataset.unpinSlot];
+      savePins();
+      closeModal();
+      openPinsModal();
+      renderGrid();
+      renderPinsCount();
+    });
+  });
+
+  modal.querySelectorAll('[data-unpin-plan]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.pins.plans = (state.pins.plans || []).filter(id => id !== btn.dataset.unpinPlan);
+      savePins();
+      closeModal();
+      openPinsModal();
+      renderSidebar();
+      renderPinsCount();
+    });
+  });
+}
+
+// ============================================================
+// API KEY MODAL
+// ============================================================
+function openApiKeyModal() {
+  const modal = openModal(`
+    <div class="modal">
+      <div class="modal-header">
+        <h2>🔑 API Key</h2>
+        <button class="modal-close">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="api-key-info">Enter your Anthropic API key to enable AI features (AI Suggest, Chat, Recipe Import). The key is stored only in your browser's localStorage.</p>
+        <div class="form-group">
+          <label>Anthropic API Key</label>
+          <input type="text" id="api-key-input" value="${esc(state.prefs.apiKey||'')}" placeholder="sk-ant-...">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="cancel-key-btn">Cancel</button>
+        <button class="btn btn-primary" id="save-key-btn">Save</button>
+      </div>
+    </div>`);
+
+  modal.querySelector('#cancel-key-btn').addEventListener('click', closeModal);
+  modal.querySelector('#save-key-btn').addEventListener('click', () => {
+    state.prefs.apiKey = modal.querySelector('#api-key-input').value.trim();
+    savePrefs();
+    showToast('API key saved', 'success');
+    closeModal();
+  });
+}
+
+// ============================================================
+// RECIPE IMPORT FROM URL
+// ============================================================
+function openImportUrlModal() {
+  const modal = openModal(`
+    <div class="modal">
+      <div class="modal-header">
+        <h2>🔗 Import Recipe from URL</h2>
+        <button class="modal-close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Recipe URL</label>
+          <input type="url" id="import-url-input" placeholder="https://...">
+        </div>
+        <div id="import-status"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="cancel-import-btn">Cancel</button>
+        <button class="btn btn-primary" id="fetch-import-btn">Import</button>
+      </div>
+    </div>`);
+
+  modal.querySelector('#cancel-import-btn').addEventListener('click', closeModal);
+  modal.querySelector('#fetch-import-btn').addEventListener('click', async () => {
+    const url = modal.querySelector('#import-url-input').value.trim();
+    if (!url) { showToast('Please enter a URL', 'error'); return; }
+    if (!state.prefs.apiKey) { showToast('Set your API key first', 'error'); openApiKeyModal(); return; }
+
+    const status = modal.querySelector('#import-status');
+    status.innerHTML = '<div class="ai-loading"><div class="spinner"></div> Extracting recipe…</div>';
+    modal.querySelector('#fetch-import-btn').disabled = true;
+
+    try {
+      const prompt = `Extract the recipe from this URL: ${url}. Return only JSON: { "name": string|null, "mealType": "Breakfast"|"Lunch"|"Dinner"|null, "prepTimeMins": number|null, "baseServings": number|null, "ingredients": [{"name": string, "quantity": number|null, "unit": string}]|null, "notes": string|null }. If you cannot access the URL or extract a field, set it to null.`;
+      const resp = await callAI([{ role: 'user', content: prompt }], 1024);
+      let extracted;
+      try {
+        const jsonMatch = resp.match(/\{[\s\S]*\}/);
+        extracted = JSON.parse(jsonMatch ? jsonMatch[0] : resp);
+      } catch {
+        throw new Error('Could not parse recipe data');
+      }
+
+      status.innerHTML = '';
+      closeModal();
+      openRecipeModal({
+        id: uuid(),
+        name: extracted.name || '',
+        mealType: extracted.mealType || 'Dinner',
+        prepTimeMins: extracted.prepTimeMins || 30,
+        baseServings: extracted.baseServings || 4,
+        ingredients: (extracted.ingredients || []).map(i => ({
+          name: i.name || '', quantity: i.quantity || 0, unit: i.unit || ''
+        })),
+        notes: extracted.notes || '',
+        isFavourite: false, tags: [], makesLeftovers: false, leftoverMealType: 'Lunch'
+      });
+    } catch (e) {
+      status.innerHTML = `<p style="color:var(--red);font-size:13px">Error: ${esc(e.message)}</p>`;
+      modal.querySelector('#fetch-import-btn').disabled = false;
+    }
+  });
+}
+
+// ============================================================
+// AI API CALL
+// ============================================================
+async function callAI(messages, maxTokens = 2048) {
+  const key = state.prefs.apiKey;
+  if (!key) throw new Error('No API key set. Click 🔑 to add your Anthropic API key.');
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': key,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: maxTokens,
+      messages,
+    }),
+  });
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.error?.message || `API error ${resp.status}`);
+  }
+  const data = await resp.json();
+  return data.content[0].text;
+}
+
+// ============================================================
+// AI SUGGEST
+// ============================================================
+async function runAISuggest() {
+  if (!state.prefs.apiKey) { openApiKeyModal(); return; }
+
+  const btn = document.getElementById('ai-suggest-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Thinking…';
+
+  try {
+    const dates = getDatesForWeek(state.currentWeek);
+    const blockedSlots = [];
+    const slotPins = state.pins.slots || {};
+    const planPins = state.pins.plans || [];
+
+    for (const [sk, cell] of Object.entries(state.plan)) {
+      if (cell?.isBlocked) blockedSlots.push(sk);
+    }
+
+    const pantryWithDays = state.pantry.map(p => ({
+      name: p.name, quantity: p.quantity, unit: p.unit,
+      daysUntilExpiry: daysUntil(p.expiryDate)
+    }));
+
+    const recipeSummary = state.recipes.map(r => ({
+      id: r.id, name: r.name, mealType: r.mealType,
+      ingredients: r.ingredients.map(i => i.name),
+      makesLeftovers: r.makesLeftovers, leftoverMealType: r.leftoverMealType,
+      baseServings: r.baseServings
+    }));
+
+    const systemPrompt = `You are a meal planning assistant. Plan a week of meals optimising for: 1) use pantry items expiring soonest first, 2) maximise batch prep (shared ingredients across meals), 3) variety (no repeated recipes).
+
+Rules:
+- Respect blocked slots exactly
+- Respect slot pins exactly (do not change them)
+- Include all plan-pinned recipes somewhere appropriate
+- If a dinner with makesLeftovers:true is scheduled, leave the following lunch slot empty (for leftover) or mark it as "leftover:{sourceSlotKey}"
+- Day indices: 0=Mon, 1=Tue, 2=Wed, 3=Thu, 4=Fri, 5=Sat, 6=Sun
+- Slot keys: "{dayIndex}-{MealType}" e.g. "0-Breakfast", "2-Dinner"
+- Only assign recipes to their correct meal type
+
+Return ONLY valid JSON: {"plan": {"slotKey": "recipeId OR leftover:{sourceSlotKey} OR null"}, "reasoning": "2-3 sentence explanation"}`;
+
+    const userMsg = `Recipes: ${JSON.stringify(recipeSummary)}
+Pantry: ${JSON.stringify(pantryWithDays)}
+Blocked slots: ${JSON.stringify(blockedSlots)}
+Slot pins (must honour): ${JSON.stringify(slotPins)}
+Plan pins (schedule somewhere): ${JSON.stringify(planPins)}
+Week: ${state.currentWeek}`;
+
+    const resp = await callAI([
+      { role: 'user', content: systemPrompt + '\n\n' + userMsg }
+    ], 2048);
+
+    let parsed;
+    try {
+      const jsonMatch = resp.match(/\{[\s\S]*\}/);
+      parsed = JSON.parse(jsonMatch ? jsonMatch[0] : resp);
+    } catch {
+      throw new Error('Could not parse AI response');
+    }
+
+    showPlanPreview(parsed);
+  } catch (e) {
+    showToast(`AI error: ${e.message}`, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ AI Suggest';
+  }
+}
+
+function showPlanPreview(parsed) {
+  const dates = getDatesForWeek(state.currentWeek);
+
+  let gridHtml = '<div class="plan-preview-grid">';
+  dates.forEach((d, dayIdx) => {
+    gridHtml += `<div class="preview-day"><div class="preview-day-label">${DAYS[dayIdx]}<br><small>${d.getUTCDate()}</small></div>`;
+    MEALS.forEach(meal => {
+      const sk = slotKey(dayIdx, meal);
+      const val = parsed.plan?.[sk];
+      const blockedCell = state.plan[sk];
+      if (blockedCell?.isBlocked) {
+        gridHtml += `<div class="preview-slot blocked">🚫 ${meal}</div>`;
+      } else if (!val || val === 'null') {
+        gridHtml += `<div class="preview-slot">${meal[0]}</div>`;
+      } else if (typeof val === 'string' && val.startsWith('leftover:')) {
+        gridHtml += `<div class="preview-slot has-meal">↩ ${meal[0]}</div>`;
+      } else {
+        const r = state.recipes.find(r => r.id === val);
+        gridHtml += `<div class="preview-slot has-meal" title="${esc(r?.name||val)}">${r?.name?.substring(0,12)||val.substring(0,12)}${(r?.name?.length||0)>12?'…':''}</div>`;
+      }
+    });
+    gridHtml += '</div>';
+  });
+  gridHtml += '</div>';
+
+  const modal = openModal(`
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2>✨ AI Meal Plan Preview</h2>
+        <button class="modal-close">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px;color:#64748b;margin-bottom:12px">Review the suggested plan before applying.</p>
+        ${gridHtml}
+        ${parsed.reasoning ? `<div class="reasoning-box">💬 ${esc(parsed.reasoning)}</div>` : ''}
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="reject-plan-btn">Discard</button>
+        <button class="btn btn-primary" id="apply-plan-btn">Apply plan</button>
+      </div>
+    </div>`);
+
+  modal.querySelector('#reject-plan-btn').addEventListener('click', closeModal);
+  modal.querySelector('#apply-plan-btn').addEventListener('click', () => {
+    if (!confirm('Apply this plan? This will overwrite non-pinned, non-blocked slots.')) return;
+    applyAIPlan(parsed.plan || {});
+    closeModal();
+    renderAll();
+    showToast('AI plan applied!', 'success');
+    state.batchCache = null;
+  });
+}
+
+function applyAIPlan(plan) {
+  const slotPins = state.pins.slots || {};
+
+  // Clear non-pinned, non-blocked slots
+  for (const sk of Object.keys(state.plan)) {
+    if (!state.plan[sk]?.isBlocked && !slotPins[sk]) {
+      delete state.plan[sk];
+    }
+  }
+
+  // Apply new plan
+  for (const [sk, val] of Object.entries(plan)) {
+    if (slotPins[sk]) continue; // respect pins
+    if (state.plan[sk]?.isBlocked) continue; // respect blocks
+    if (!val || val === 'null') continue;
+
+    if (typeof val === 'string' && val.startsWith('leftover:')) {
+      const sourceKey = val.replace('leftover:', '');
+      const sourceCell = state.plan[sourceKey];
+      if (sourceCell) {
+        state.plan[sk] = { isLeftover: true, leftoverSource: sourceKey, recipeId: sourceCell.recipeId, servings: 2 };
+      }
+    } else {
+      const r = state.recipes.find(r => r.id === val);
+      if (!r) continue;
+      const servings = state.prefs.defaultServings || r.baseServings;
+      state.plan[sk] = { recipeId: val, servings };
+      // Auto-assign leftover if applicable
+      if (r.makesLeftovers) {
+        const [dayIdx, meal] = sk.split('-');
+        assignLeftover(Number(dayIdx), meal, val);
+      }
+    }
+  }
+
+  savePlan();
+}
+
+// ============================================================
+// AI CHAT
+// ============================================================
+async function sendChat() {
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+  if (!state.prefs.apiKey) { openApiKeyModal(); return; }
+
+  const btn = document.getElementById('chat-send-btn');
+  btn.disabled = true;
+  btn.textContent = '…';
+  input.value = '';
+
+  const responseEl = document.getElementById('chat-response');
+  responseEl.className = 'visible';
+  responseEl.innerHTML = '<div class="ai-loading"><div class="spinner"></div> Thinking…</div>';
+
+  try {
+    const planSummary = [];
+    for (const [sk, cell] of Object.entries(state.plan)) {
+      if (!cell) continue;
+      const [d, m] = sk.split('-');
+      if (cell.isBlocked) planSummary.push(`${DAYS[Number(d)]} ${m}: BLOCKED (${cell.blockedLabel})`);
+      else if (cell.isLeftover) planSummary.push(`${DAYS[Number(d)]} ${m}: leftover`);
+      else {
+        const r = state.recipes.find(r => r.id === cell.recipeId);
+        if (r) planSummary.push(`${DAYS[Number(d)]} ${m}: ${r.name}`);
+      }
+    }
+
+    const pantryInfo = state.pantry.map(p => `${p.name} (${daysUntil(p.expiryDate)}d until expiry)`).join(', ');
+
+    const systemPrompt = `You are a helpful meal planning assistant. The user has a weekly meal plan. Respond with 2-3 sentences of concise, actionable advice. Do not auto-apply changes — just advise.
+
+Current week: ${state.currentWeek}
+Current plan: ${planSummary.join('; ') || 'Empty'}
+Pantry: ${pantryInfo || 'Empty'}
+Recipes available: ${state.recipes.map(r=>r.name).join(', ')}`;
+
+    const resp = await callAI([
+      { role: 'user', content: systemPrompt + '\n\nUser question: ' + msg }
+    ], 512);
+
+    responseEl.textContent = resp;
+  } catch (e) {
+    responseEl.textContent = `Error: ${e.message}`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Send';
+  }
+}
+
+// ============================================================
+// BATCH PREP AI
+// ============================================================
+async function generateBatchSuggestions() {
+  if (!state.prefs.apiKey) { openApiKeyModal(); return; }
+
+  const placeholder = document.getElementById('batch-ai-placeholder');
+  if (placeholder) placeholder.innerHTML = '<div class="ai-loading"><div class="spinner"></div> Generating prep suggestions…</div>';
+
+  try {
+    const planMeals = [];
+    for (const [sk, cell] of Object.entries(state.plan)) {
+      if (!cell || cell.isBlocked) continue;
+      const r = state.recipes.find(r => r.id === cell?.recipeId);
+      if (!r) continue;
+      const [d, m] = sk.split('-');
+      planMeals.push({ day: DAYS[Number(d)], meal: m, recipe: r.name, ingredients: r.ingredients });
+    }
+
+    const pantryInfo = state.pantry.filter(p => daysUntil(p.expiryDate) <= 5).map(p =>
+      `${p.name} expires in ${daysUntil(p.expiryDate)}d`
+    );
+
+    const prompt = `Given this meal plan for the week, suggest a batch prep schedule.
+
+Meals: ${JSON.stringify(planMeals)}
+Expiring pantry items: ${pantryInfo.join(', ') || 'none'}
+
+Provide:
+1. 3-5 specific prep tasks in a prep schedule, ordered by priority (expiring items first, then frequency)
+2. Format each task as a clear one-line instruction like "Cook 600g rice on Sunday — used in Monday lunch and Wednesday dinner"
+3. Keep it practical and actionable
+
+Reply with just the prep tasks as a numbered list.`;
+
+    const resp = await callAI([{ role: 'user', content: prompt }], 512);
+
+    const tasks = resp.split('\n').filter(l => l.trim()).map((line, i) => {
+      const isUrgent = line.toLowerCase().includes('expir') || (i === 0 && pantryInfo.length > 0);
+      return `<div class="batch-task${isUrgent?' batch-task-urgent':''}">${esc(line.replace(/^\d+\.\s*/,''))}</div>`;
+    }).join('');
+
+    state.batchCache = { weekKey: state.currentWeek, tasks };
+
+    const section = document.querySelector('#batch-view .batch-section:last-child');
+    if (section) {
+      const h3 = section.querySelector('h3');
+      section.innerHTML = '';
+      section.appendChild(h3);
+      section.insertAdjacentHTML('beforeend', tasks);
+    }
+  } catch (e) {
+    const placeholder = document.getElementById('batch-ai-placeholder');
+    if (placeholder) placeholder.innerHTML = `<p style="color:var(--red);font-size:13px">Error: ${esc(e.message)}</p>`;
+  }
+}
+
+// ============================================================
+// EVENT HANDLERS
+// ============================================================
+function setupEvents() {
+  // Week navigation
+  document.getElementById('prev-week').addEventListener('click', () => changeWeek(-1));
+  document.getElementById('next-week').addEventListener('click', () => changeWeek(1));
+  document.getElementById('week-label').addEventListener('click', () => {
+    state.currentWeek = getISOWeek(today());
+    loadWeekData();
+    renderAll();
+    state.batchCache = null;
+  });
+
+  // View toggle
+  document.querySelectorAll('.view-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const view = btn.dataset.view;
+      document.getElementById('planner-view').style.display = view === 'planner' ? '' : 'none';
+      document.getElementById('shopping-view').style.display = view === 'shopping' ? '' : 'none';
+      document.getElementById('batch-view').style.display = view === 'batch' ? '' : 'none';
+      document.getElementById('chat-bar').style.display = view === 'planner' ? '' : 'none';
+      document.getElementById('chat-response').style.display = view === 'planner' ? '' : 'none';
+      if (view === 'shopping') renderShoppingList();
+      if (view === 'batch') renderBatchPrep();
+    });
+  });
+
+  // Sidebar tabs
+  document.querySelectorAll('.sidebar-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.sidebar-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('sidebar-recipes').style.display = tab.dataset.tab === 'recipes' ? '' : 'none';
+      document.getElementById('sidebar-pantry').style.display = tab.dataset.tab === 'pantry' ? '' : 'none';
+    });
+  });
+
+  // Add recipe
+  document.getElementById('add-recipe-btn').addEventListener('click', () => openRecipeModal());
+  document.getElementById('import-url-btn').addEventListener('click', openImportUrlModal);
+
+  // Add pantry
+  document.getElementById('add-pantry-btn').addEventListener('click', openPantryModal);
+
+  // Recipe search
+  document.getElementById('recipe-search').addEventListener('input', renderRecipeList);
+
+  // Pins
+  document.getElementById('pins-btn').addEventListener('click', openPinsModal);
+
+  // AI suggest
+  document.getElementById('ai-suggest-btn').addEventListener('click', runAISuggest);
+
+  // API key
+  document.getElementById('api-key-btn').addEventListener('click', openApiKeyModal);
+
+  // Chat
+  document.getElementById('chat-send-btn').addEventListener('click', sendChat);
+  document.getElementById('chat-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+  });
+  // Auto-resize textarea
+  document.getElementById('chat-input').addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 100) + 'px';
+  });
+
+  // Shopping actions
+  document.getElementById('copy-list-btn').addEventListener('click', () => {
+    const items = computeShoppingList().filter(i => !i.inPantry);
+    const text = items.map(i => {
+      const qty = i.quantity % 1 === 0 ? i.quantity : i.quantity.toFixed(1);
+      return `□ ${i.name} — ${qty} ${i.unit}`;
+    }).join('\n');
+    navigator.clipboard.writeText(text).then(() => showToast('List copied to clipboard', 'success'));
+  });
+  document.getElementById('clear-checked-btn').addEventListener('click', () => {
+    state.shopping = {};
+    saveShopping();
+    renderShoppingList();
+    showToast('Checked items cleared', '');
+  });
+
+  // Escape to close
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      closeModal();
+      removeContextMenu();
+      document.getElementById('chat-response').classList.remove('visible');
+    }
+  });
+
+  // Close context menu on click
+  document.addEventListener('click', e => {
+    if (contextMenu && !contextMenu.contains(e.target)) removeContextMenu();
+  });
+
+  // Delegated events on meal grid
+  document.getElementById('meal-grid').addEventListener('click', e => {
+    const cell = e.target.closest('.meal-cell');
+    if (!cell) return;
+    const sk = cell.dataset.slot;
+    if (!sk) return;
+    removeContextMenu();
+    const cellData = state.plan[sk];
+    if (cellData?.isBlocked) {
+      // Click blocked slot to unblock
+      if (confirm('Unblock this slot?')) {
+        delete state.plan[sk];
+        savePlan();
+        renderGrid();
+      }
+      return;
+    }
+    openAssignModal(sk);
+  });
+
+  // Right-click context menu on meal grid
+  document.getElementById('meal-grid').addEventListener('contextmenu', e => {
+    const cell = e.target.closest('.meal-cell');
+    if (!cell) return;
+    e.preventDefault();
+    const sk = cell.dataset.slot;
+    if (!sk) return;
+    const [dayIdx, meal] = sk.split('-');
+    const cellData = state.plan[sk];
+    const isPinnedSlot = !!(state.pins.slots || {})[sk];
+    const items = [];
+
+    if (!cellData?.isBlocked && !cellData?.isLeftover) {
+      items.push({ label: 'Assign meal', icon: '🍽', action: () => openAssignModal(sk) });
+    }
+    if (cellData?.isBlocked) {
+      items.push({ label: 'Unblock slot', icon: '✓', action: () => { delete state.plan[sk]; savePlan(); renderGrid(); showToast('Slot unblocked', ''); } });
+    } else {
+      items.push({ label: 'Block slot', icon: '🚫', action: () => {
+        const label = prompt('Block reason:') ?? 'Eating out';
+        removeLeftoversFor(sk);
+        state.plan[sk] = { isBlocked: true, blockedLabel: label || 'Eating out' };
+        savePlan(); renderGrid(); renderExpiryBanner(); showToast('Slot blocked', '');
+      }});
+    }
+
+    if (cellData && !cellData.isBlocked && !cellData.isLeftover) {
+      items.push('sep');
+      if (isPinnedSlot) {
+        items.push({ label: 'Remove slot pin', icon: '📌', action: () => {
+          delete state.pins.slots[sk]; savePins(); renderGrid(); renderPinsCount(); showToast('Pin removed', '');
+        }});
+      } else {
+        items.push({ label: 'Pin this slot', icon: '📌', action: () => {
+          if (!state.pins.slots) state.pins.slots = {};
+          state.pins.slots[sk] = cellData.recipeId; savePins(); renderGrid(); renderPinsCount(); showToast('Slot pinned', 'success');
+        }});
+      }
+    }
+
+    if (cellData && !cellData.isBlocked) {
+      items.push('sep');
+      items.push({ label: 'Clear slot', icon: '×', danger: true, action: () => {
+        removeLeftoversFor(sk); delete state.plan[sk]; savePlan(); renderGrid(); renderExpiryBanner();
+        showToast('Slot cleared', '');
+        state.batchCache = null;
+      }});
+    }
+
+    showContextMenu(e.clientX, e.clientY, items);
+  });
+
+  // Long-press for mobile context menu
+  let longPressTimer = null;
+  document.getElementById('meal-grid').addEventListener('touchstart', e => {
+    const cell = e.target.closest('.meal-cell');
+    if (!cell) return;
+    longPressTimer = setTimeout(() => {
+      const touch = e.touches[0];
+      const sk = cell.dataset.slot;
+      if (!sk) return;
+      const [dayIdx, meal] = sk.split('-');
+      const cellData = state.plan[sk];
+      const items = [
+        { label: 'Assign meal', icon: '🍽', action: () => openAssignModal(sk) },
+        { label: 'Block slot', icon: '🚫', action: () => {
+          removeLeftoversFor(sk);
+          state.plan[sk] = { isBlocked: true, blockedLabel: 'Eating out' };
+          savePlan(); renderGrid();
+        }},
+      ];
+      if (cellData && !cellData.isBlocked) {
+        items.push({ label: 'Clear slot', icon: '×', danger: true, action: () => {
+          removeLeftoversFor(sk); delete state.plan[sk]; savePlan(); renderGrid();
+        }});
+      }
+      showContextMenu(touch.clientX, touch.clientY, items);
+    }, 500);
+  }, { passive: true });
+  document.getElementById('meal-grid').addEventListener('touchend', () => {
+    if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+  }, { passive: true });
+
+  // Recipe card click (edit), fav, plan-pin
+  document.getElementById('recipe-list').addEventListener('click', e => {
+    const favBtn = e.target.closest('[data-fav]');
+    if (favBtn) {
+      e.stopPropagation();
+      const id = favBtn.dataset.fav;
+      const r = state.recipes.find(r => r.id === id);
+      if (r) { r.isFavourite = !r.isFavourite; saveRecipes(); renderRecipeList(); }
+      return;
+    }
+    const card = e.target.closest('.recipe-card');
+    if (card) {
+      const id = card.dataset.id;
+      const r = state.recipes.find(r => r.id === id);
+      if (r) openRecipeModal(r);
+    }
+  });
+
+  // Recipe card right-click (plan pin)
+  document.getElementById('recipe-list').addEventListener('contextmenu', e => {
+    const card = e.target.closest('.recipe-card');
+    if (!card) return;
+    e.preventDefault();
+    const id = card.dataset.id;
+    const r = state.recipes.find(r => r.id === id);
+    if (!r) return;
+    const isPlanPinned = (state.pins.plans || []).includes(id);
+    showContextMenu(e.clientX, e.clientY, [
+      { label: 'Edit recipe', icon: '✏️', action: () => openRecipeModal(r) },
+      'sep',
+      isPlanPinned
+        ? { label: 'Remove plan pin', icon: '📌', action: () => {
+            state.pins.plans = (state.pins.plans || []).filter(x => x !== id);
+            savePins(); renderRecipeList(); renderPinsCount(); showToast('Plan pin removed', '');
+          }}
+        : { label: 'Pin to this week', icon: '📌', action: () => {
+            if (!state.pins.plans) state.pins.plans = [];
+            if (!state.pins.plans.includes(id)) state.pins.plans.push(id);
+            savePins(); renderRecipeList(); renderPinsCount(); showToast('Recipe pinned to week', 'success');
+          }},
+    ]);
+  });
+
+  // Pantry remove
+  document.getElementById('pantry-list').addEventListener('click', e => {
+    const btn = e.target.closest('[data-remove-pantry]');
+    if (btn) {
+      const id = btn.dataset.removePantry;
+      const item = state.pantry.find(p => p.id === id);
+      state.pantry = state.pantry.filter(p => p.id !== id);
+      savePantry();
+      renderPantryList();
+      renderExpiryBanner();
+      if (item) showToast(`Removed "${item.name}"`, '');
+    }
+  });
+
+  // Expiry banner "Find recipe" button
+  document.getElementById('expiry-banner').addEventListener('click', e => {
+    const btn = e.target.closest('[data-find-recipe]');
+    if (btn) {
+      // Find first empty slot and open assign modal filtered by ingredient
+      for (let d = 0; d < 7; d++) {
+        for (const m of MEALS) {
+          const sk = slotKey(d, m);
+          if (!state.plan[sk]) {
+            openAssignModal(sk, btn.dataset.findRecipe);
+            return;
+          }
+        }
+      }
+      showToast('No empty slots this week', 'warning');
+    }
+  });
+
+  // Shopping list checkboxes
+  document.getElementById('shopping-content').addEventListener('change', e => {
+    const check = e.target.closest('[data-shop-check]');
+    if (check) {
+      state.shopping[check.dataset.shopCheck] = check.checked;
+      saveShopping();
+      const item = check.closest('.shopping-item');
+      if (item) item.classList.toggle('checked', check.checked);
+    }
+  });
+
+  // Batch prep AI generate
+  document.getElementById('batch-content').addEventListener('click', e => {
+    if (e.target.id === 'gen-batch-btn') generateBatchSuggestions();
+  });
+}
+
+// ============================================================
+// INIT
+// ============================================================
+function init() {
+  loadData();
+  setupEvents();
+  renderAll();
+}
+
+init();
+</script>
+</body>
+</html>
